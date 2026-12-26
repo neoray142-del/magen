@@ -110,7 +110,10 @@
   <div class="card status">
     <div class="avatar" id="childInitial">א</div>
     <div style="flex:1;min-width:0">
-      <div class="name" id="childName">איתי</div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <div class="name" id="childName">משה</div>
+        <button id="editNameBtn" title="שנה שם" style="background:none;border:none;cursor:pointer;color:var(--muted,#888);padding:2px;font-size:15px">✎</button>
+      </div>
       <div class="sub" id="childSub">מתחבר…</div>
     </div>
     <span class="pill good" id="onlinePill">
@@ -217,7 +220,7 @@ const FIREBASE_CONFIG = {
 };
 const CHILD_ID = "child1";     // מזהה הילד (תואם לאפליקציה שעל הטלפון שלו)
 
-const CHILD = { name: "איתי", initial: "א" };
+let CHILD = { name: "משה", initial: "מ" };
 const TALMON = [31.9376, 35.1203]; // מרכז ברירת מחדל
 
 /* ---- theme toggle ---- */
@@ -241,8 +244,10 @@ let accCircle = L.circle(TALMON, { radius: 30, color: "#2563EB", weight: 1, fill
 let routeLine = null;
 
 function setChild(d){
+  if (d.name && d.name.trim()){ CHILD.name = d.name.trim(); CHILD.initial = CHILD.name.charAt(0); }
   document.getElementById("childName").textContent = CHILD.name;
   document.getElementById("childInitial").textContent = CHILD.initial;
+  marker.setIcon(L.divIcon({ className:"", html:'<div class="pin">'+CHILD.initial+'</div>', iconSize:[40,40], iconAnchor:[20,20] }));
   const bat = d.battery != null ? d.battery + "%" : "—";
   document.getElementById("batTxt").textContent = bat;
   document.getElementById("mBat").textContent = bat;
@@ -267,25 +272,92 @@ let pc = null, callRef = null, unsubAnswer = null, unsubCand = null;
 function handleAction(cmd){
   if (cmd === "listen") return startCall("audio");
   if (cmd === "video" || cmd === "camera") return startCall("video");
-  const labels = { mirror:"שיקוף מסך", route:"מסלול היום", sos:"חירום" };
+  const labels = { silent:"השתקה", vibrate:"רטט", ring:"החזרת צלצול", find:"צלצול חזק",
+    lock:"נעילת מסך", data_off:"כיבוי נתונים", data_on:"הדלקת נתונים",
+    block_uninstall:"מניעת הסרה", lock_data:"מניעת כיבוי נתונים", mirror:"שיקוף מסך", route:"מסלול היום", sos:"חירום" };
   if (live && db){
     db.collection("children").doc(CHILD_ID).collection("commands").add({ type: cmd, at: Date.now(), status:"pending" })
-      .then(()=>toast("נשלחה פקודת " + (labels[cmd]||cmd))).catch(()=>toast("שגיאה בשליחה"));
+      .then((ref)=>{
+        toast("נשלחה פקודת " + (labels[cmd]||cmd) + "…");
+        const un = ref.onSnapshot(s=>{
+          const x = s.data();
+          if (x && x.status === "done"){ un(); toast(resultMsg(labels[cmd]||cmd, x.result)); }
+        });
+        setTimeout(()=>{ try{un();}catch(e){} }, 25000);
+      })
+      .catch(()=>toast("שגיאה בשליחה"));
   } else {
     toast("דמו · " + (labels[cmd]||cmd));
   }
 }
 
+function resultMsg(label, result){
+  if (result === "ok") return "✅ " + label + " — בוצע במכשיר";
+  if (result === "need_admin") return "⚠️ " + label + ": צריך לאשר 'מנהל מכשיר' באפליקציה במכשיר הילד";
+  if (result === "need_owner") return "🔒 " + label + ": דורש הרשאת Device Owner (לא זמין תחת Family Link)";
+  if (result && result.indexOf("fail") === 0) return "❌ " + label + " נכשל במכשיר";
+  if (!result) return "⏳ " + label + ": נשלח, אין עדיין אישור מהמכשיר";
+  return label + ": " + result;
+}
+
+/* ---- עריכת שם הילד ---- */
+document.getElementById("editNameBtn").addEventListener("click", () => {
+  const nameEl = document.getElementById("childName");
+  const cur = CHILD.name;
+  const input = document.createElement("input");
+  input.type = "text"; input.value = cur; input.maxLength = 20;
+  input.style.cssText = "font:inherit;font-weight:700;width:7em;border:1px solid var(--line,#ccc);border-radius:8px;padding:2px 8px;background:var(--card,#fff);color:inherit";
+  nameEl.replaceWith(input); input.focus(); input.select();
+  let saved = false;
+  function finish(apply){
+    if (saved) return; saved = true;
+    const v = apply ? (input.value.trim() || cur) : cur;
+    CHILD.name = v; CHILD.initial = v.charAt(0);
+    const nn = document.createElement("div"); nn.className = "name"; nn.id = "childName"; nn.textContent = v;
+    input.replaceWith(nn);
+    document.getElementById("childInitial").textContent = CHILD.initial;
+    marker.setIcon(L.divIcon({ className:"", html:'<div class="pin">'+CHILD.initial+'</div>', iconSize:[40,40], iconAnchor:[20,20] }));
+    if (apply && v !== cur && live && db){
+      db.collection("children").doc(CHILD_ID).set({ name: v }, { merge: true })
+        .then(()=>toast("השם עודכן ל־" + v)).catch(()=>toast("שמירת השם נכשלה"));
+    }
+  }
+  input.addEventListener("keydown", e => { if (e.key === "Enter") finish(true); if (e.key === "Escape") finish(false); });
+  input.addEventListener("blur", () => finish(true));
+});
+
 async function startCall(mode){
   if (!live || !db){ toast("יעבוד אחרי חיבור Firebase"); return; }
-  const cfg = { iceServers: [ { urls: "stun:stun.l.google.com:19302" } ] }; // הוסף כאן את ה-TURN של השרת שלך
+  const cfg = { iceServers: [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "turn:45.9.60.92:3478?transport=udp", username: "magen", credential: "MagenTurn2026Kids" },
+    { urls: "turn:45.9.60.92:3478?transport=tcp", username: "magen", credential: "MagenTurn2026Kids" }
+  ] };
   pc = new RTCPeerConnection(cfg);
   const remote = new MediaStream();
-  document.getElementById("callVideo").srcObject = remote;
-  document.getElementById("callAudio").srcObject = remote;
-  pc.ontrack = e => e.streams[0].getTracks().forEach(t => remote.addTrack(t));
+  const vEl = document.getElementById("callVideo");
+  const aEl = document.getElementById("callAudio");
+  vEl.muted = true;                 // אייפון: וידאו מושתק מתנגן אוטומטית; הקול מגיע מ-aEl
+  vEl.setAttribute("playsinline", ""); vEl.setAttribute("webkit-playsinline", "");
+  vEl.srcObject = remote;
+  aEl.srcObject = remote;
+  pc.ontrack = e => {
+    e.streams[0].getTracks().forEach(t => remote.addTrack(t));
+    try { vEl.play && vEl.play().catch(()=>{}); } catch(_){}
+    try { aEl.play && aEl.play().catch(()=>{}); } catch(_){}
+  };
   pc.addTransceiver("audio", { direction: "recvonly" });
-  if (mode === "video") pc.addTransceiver("video", { direction: "recvonly" });
+  if (mode === "video") {
+    const vt = pc.addTransceiver("video", { direction: "recvonly" });
+    try {
+      const caps = (window.RTCRtpReceiver && RTCRtpReceiver.getCapabilities) ? RTCRtpReceiver.getCapabilities("video") : null;
+      if (caps && caps.codecs && vt.setCodecPreferences) {
+        const h264 = caps.codecs.filter(c => /H264/i.test(c.mimeType));
+        const other = caps.codecs.filter(c => !/H264/i.test(c.mimeType));
+        if (h264.length) vt.setCodecPreferences(h264.concat(other));
+      }
+    } catch(_){}
+  }
   openCall(mode);
   callRef = db.collection("children").doc(CHILD_ID).collection("call").doc("current");
   pc.onicecandidate = e => { if (e.candidate) callRef.collection("callerCandidates").add(e.candidate.toJSON()); };
@@ -356,7 +428,7 @@ function startData(){
   dataUnsub = db.collection("children").doc(CHILD_ID).onSnapshot(doc => {
     const d = doc.data(); if(!d) return;
     const mins = d.updatedAt ? Math.round((Date.now()-d.updatedAt)/60000) : 0;
-    setChild({ lat:d.lat, lng:d.lng, accuracy:d.accuracy, battery:d.battery,
+    setChild({ name:d.name, lat:d.lat, lng:d.lng, accuracy:d.accuracy, battery:d.battery,
       activity:d.activity, indoor:d.indoor, placeName:d.placeName,
       ago: mins<1?"עכשיו":("לפני "+mins+" דק׳"), online:(mins<5) });
   }, ()=>toast("אין הרשאה לנתונים — ודא שהתחברת עם חשבון ההורה"));
