@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>מגן — דשבורד הורה</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap">
+<style>
+  :root{
+    --bg:#F4F6FA; --surface:#FFFFFF; --line:#E6EAF0;
+    --fg:#0F172A; --muted:#64748B;
+    --accent:#2563EB; --accent-soft:rgba(37,99,235,.12);
+    --good:#16A34A; --good-soft:#DCFCE7; --warn:#D97706; --danger:#DC2626;
+    --radius:18px; --shadow:0 4px 18px rgba(2,32,71,.08);
+    --font:'Heebo',system-ui,-apple-system,Segoe UI,sans-serif;
+  }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+    --bg:#0B1220; --surface:#121A2B; --line:#22304A;
+    --fg:#E8EEF7; --muted:#94A3B8;
+    --accent:#3B82F6; --accent-soft:rgba(59,130,246,.18);
+    --good:#22C55E; --good-soft:#0E2A1A; --warn:#F59E0B; --danger:#EF4444;
+    --shadow:0 4px 18px rgba(0,0,0,.4); color-scheme:dark;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#0B1220; --surface:#121A2B; --line:#22304A;
+    --fg:#E8EEF7; --muted:#94A3B8;
+    --accent:#3B82F6; --accent-soft:rgba(59,130,246,.18);
+    --good:#22C55E; --good-soft:#0E2A1A; --warn:#F59E0B; --danger:#EF4444;
+    --shadow:0 4px 18px rgba(0,0,0,.4); color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);-webkit-font-smoothing:antialiased}
+  .wrap{max-width:520px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 32px}
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:20px;letter-spacing:-.3px}
+  .brand svg{color:var(--accent)}
+  .iconbtn{width:38px;height:38px;border-radius:12px;background:var(--surface);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--fg)}
+  .demo{font-size:11.5px;font-weight:700;color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent);padding:3px 9px;border-radius:999px}
+  .map-card{position:relative;height:300px;border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow)}
+  #map{position:absolute;inset:0;background:var(--line)}
+  .map-chip{position:absolute;z-index:500;background:var(--surface);color:var(--fg);box-shadow:var(--shadow);border-radius:999px;font-size:12.5px;font-weight:600;padding:7px 12px;display:flex;align-items:center;gap:6px}
+  .map-chip.bat{top:12px;inset-inline-end:12px}
+  .map-chip.place{bottom:12px;inset-inline-start:50%;transform:translateX(50%)}
+  .pin{width:40px;height:40px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 4px 10px rgba(2,32,71,.3);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:16px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .status{margin-top:14px;padding:13px 15px;display:flex;align-items:center;gap:12px}
+  .avatar{width:46px;height:46px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;flex:0 0 auto}
+  .status .name{font-size:16px;font-weight:700}
+  .status .sub{font-size:12.5px;color:var(--muted);margin-top:1px}
+  .pill{display:inline-flex;align-items:center;gap:5px;font-weight:600;font-size:12.5px;padding:4px 9px;border-radius:999px}
+  .pill.good{color:var(--good);background:var(--good-soft)}
+  .meta{margin-top:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .meta .card{padding:12px;text-align:center}
+  .meta .k{font-size:11px;color:var(--muted);font-weight:600}
+  .meta .v{font-size:15px;font-weight:700;margin-top:3px}
+  h2.sec{font-size:13px;color:var(--muted);font-weight:700;margin:20px 2px 10px}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+  .act{display:flex;flex-direction:column;gap:9px;align-items:flex-start;padding:16px 15px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;font-family:inherit;font-size:14.5px;font-weight:700;text-align:start;transition:filter .15s}
+  .act:hover{filter:brightness(.98)}
+  .act.primary{background:var(--accent);color:#fff;border-color:transparent}
+  .act svg{color:var(--accent)}
+  .act.primary svg{color:#fff}
+  .act.full{width:100%;flex-direction:row;align-items:center;justify-content:center;gap:9px}
+  .sos{width:100%;margin-top:11px;background:var(--danger);color:#fff;border:none;border-radius:14px;padding:15px;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:9px;cursor:pointer;font-family:inherit}
+  .toast{position:fixed;inset-inline:0;bottom:calc(20px + env(safe-area-inset-bottom,0px));margin-inline:auto;width:max-content;max-width:88%;background:var(--fg);color:var(--bg);padding:11px 18px;border-radius:999px;font-size:13.5px;font-weight:600;box-shadow:var(--shadow);opacity:0;transform:translateY(10px);transition:opacity .2s,transform .2s;z-index:1000;pointer-events:none}
+  .toast.show{opacity:1;transform:translateY(0)}
+  .leaflet-control-attribution{font-size:9px}
+  /* ---- login gate ---- */
+  #loginOverlay{position:fixed;inset:0;z-index:3000;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px;padding-top:calc(24px + env(safe-area-inset-top,0px))}
+  .login-card{width:100%;max-width:380px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:26px 22px;display:flex;flex-direction:column;gap:14px}
+  .login-card .brand{justify-content:center;font-size:24px;margin-bottom:2px}
+  .login-card h1{font-size:18px;font-weight:700;text-align:center;margin:0}
+  .login-card p.hint{font-size:12.5px;color:var(--muted);text-align:center;margin:0 0 4px}
+  .login-card label{font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:-6px}
+  .login-card input{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg);font-family:inherit;font-size:15px}
+  .login-card input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+  .login-card button{width:100%;padding:14px;border:none;border-radius:12px;background:var(--accent);color:#fff;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer}
+  .login-card button:disabled{opacity:.6;cursor:default}
+  .login-err{font-size:13px;color:var(--danger);text-align:center;min-height:18px;font-weight:600}
+  .login-lock{font-size:11.5px;color:var(--muted);text-align:center;display:flex;align-items:center;justify-content:center;gap:5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 8.3-8 11-4.6-2.7-8-6-8-11V5l8-3z"/></svg>
+      מגן <span style="font-size:12px;opacity:.55;font-weight:600;margin-inline-start:2px">v3</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span class="demo" id="demoBadge" hidden>מצב דמו</span>
+      <button class="iconbtn" id="themeBtn" aria-label="מצב כהה/בהיר">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg>
+      </button>
+      <button class="iconbtn" id="logoutBtn" aria-label="התנתק" hidden>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="map-card">
+    <div id="map" role="img" aria-label="מפת מיקום הילד"></div>
+    <div class="map-chip bat"><span id="batDot" style="width:8px;height:8px;border-radius:50%;background:var(--good);display:inline-block"></span><span id="batTxt">—</span></div>
+    <div class="map-chip place" id="placeChip">מאתר מיקום…</div>
+  </div>
+
+  <div class="card status">
+    <div class="avatar" id="childInitial">א</div>
+    <div style="flex:1;min-width:0">
+      <div class="name" id="childName">איתי</div>
+      <div class="sub" id="childSub">מתחבר…</div>
+    </div>
+    <span class="pill good" id="onlinePill">
+      <span style="width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block"></span>מחובר
+    </span>
+  </div>
+
+  <div class="meta">
+    <div class="card"><div class="k">סוללה</div><div class="v" id="mBat">—</div></div>
+    <div class="card"><div class="k">מצב</div><div class="v" id="mAct">—</div></div>
+    <div class="card"><div class="k">מיקום</div><div class="v" id="mPlace">—</div></div>
+  </div>
+
+  <h2 class="sec">פעולות</h2>
+  <div class="grid">
+    <button class="act primary" data-cmd="listen">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 11v2M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>
+      האזנה לסביבה
+    </button>
+    <button class="act" data-cmd="video">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3"/></svg>
+      שיחת וידאו
+    </button>
+    <button class="act" data-cmd="camera">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L19 6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.2"/></svg>
+      מצלמה מרחוק
+    </button>
+    <button class="act" data-cmd="mirror">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M7 11l3 2 4-5"/></svg>
+      שיקוף מסך
+    </button>
+  </div>
+  <button class="act full" data-cmd="route" style="margin-top:11px">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h5"/></svg>
+    מסלול היום
+  </button>
+  <button class="sos" data-cmd="sos">
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.3 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.3a2 2 0 0 0-3.4 0z"/></svg>
+    חירום — התקשרות והתראה
+  </button>
+
+  <h2 class="sec">שליטה במכשיר</h2>
+  <div class="grid">
+    <button class="act full" data-cmd="silent"><span>השתק את המכשיר</span></button>
+    <button class="act full" data-cmd="ring"><span>החזר צלצול</span></button>
+    <button class="act full" data-cmd="find"><span>אתר (צלצול חזק)</span></button>
+    <button class="act full" data-cmd="lock"><span>נעל מסך</span></button>
+    <button class="act full" data-cmd="data_on"><span>הדלק נתונים</span></button>
+    <button class="act full" data-cmd="lock_data"><span>מנע כיבוי נתונים</span></button>
+  </div>
+  <p style="font-size:11.5px;color:var(--muted);margin:10px 2px 0">שליטה בנתונים ומניעת כיבוי דורשות שמגן יוגדר כ-device owner (ראה מדריך ADB).</p>
+</div>
+
+<!-- שכבת שיחה פעילה -->
+<div id="callOverlay" hidden style="position:fixed;inset:0;z-index:2000;background:#0B1220;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff">
+  <video id="callVideo" autoplay playsinline style="max-width:100%;max-height:60vh;border-radius:16px;background:#111"></video>
+  <audio id="callAudio" autoplay></audio>
+  <div id="callStatus" style="margin-top:18px;font-size:16px;font-weight:600">מתחבר…</div>
+  <button id="callEnd" style="margin-top:24px;background:#DC2626;color:#fff;border:none;border-radius:999px;padding:14px 28px;font-size:15px;font-weight:800;cursor:pointer">סיום שיחה</button>
+</div>
+
+<!-- מסך כניסת הורה — חוסם את כל הנתונים עד התחברות -->
+<div id="loginOverlay">
+  <form class="login-card" id="loginForm" autocomplete="on">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 8.3-8 11-4.6-2.7-8-6-8-11V5l8-3z"/></svg>
+      מגן
+    </div>
+    <h1>כניסת הורה</h1>
+    <p class="hint">הגישה לנתוני הילד מוגנת. יש להתחבר עם חשבון ההורה.</p>
+    <label for="loginEmail">אימייל</label>
+    <input id="loginEmail" name="email" type="email" inputmode="email" autocomplete="username" placeholder="parent@example.com" required>
+    <label for="loginPass">סיסמה</label>
+    <input id="loginPass" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required>
+    <div class="login-err" id="loginErr"></div>
+    <button type="submit" id="loginBtn">התחבר</button>
+    <div class="login-lock">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      החיבור מוצפן · רק אתה רואה את הנתונים
+    </div>
+  </form>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<!-- Firebase (compat) מוטמע מקומית בתוך האפליקציה — ללא תלות באינטרנט לטעינת הספרייה -->
+<script src="firebase-app-compat.js"></script>
+<script src="firebase-firestore-compat.js"></script>
+<script src="firebase-auth-compat.js"></script>
+<script>
+/* ============================================================
+   מגן — דשבורד הורה (שלב 1)
+   כדי לחבר ל-Firebase: הדבק את ה-config שלך למטה ב-FIREBASE_CONFIG.
+   כל עוד הוא ריק — האפליקציה רצה ב"מצב דמו" עם נתוני דוגמה.
+   ============================================================ */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAQoKzHf8D0i_e1v7WUvs0d9DJcWvOuM48",
+  authDomain: "magen-11f4c.firebaseapp.com",
+  projectId: "magen-11f4c",
+  storageBucket: "magen-11f4c.firebasestorage.app",
+  messagingSenderId: "596328837452",
+  appId: "1:596328837452:web:edf50855a4db6f5f025fe9"
+};
+const CHILD_ID = "child1";     // מזהה הילד (תואם לאפליקציה שעל הטלפון שלו)
+
+const CHILD = { name: "איתי", initial: "א" };
+const TALMON = [31.9376, 35.1203]; // מרכז ברירת מחדל
+
+/* ---- theme toggle ---- */
+const root = document.documentElement;
+try { const t = localStorage.getItem("magen-theme"); if (t) root.setAttribute("data-theme", t); } catch(e){}
+document.getElementById("themeBtn").addEventListener("click", () => {
+  const dark = getComputedStyle(root).getPropertyValue("color-scheme").includes("dark");
+  const next = dark ? "light" : "dark";
+  root.setAttribute("data-theme", next);
+  try { localStorage.setItem("magen-theme", next); } catch(e){}
+});
+
+/* ---- map ---- */
+const map = L.map("map", { zoomControl: false, attributionControl: true }).setView(TALMON, 16);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19, attribution: "© OpenStreetMap"
+}).addTo(map);
+const pinIcon = L.divIcon({ className: "", html: '<div class="pin">'+CHILD.initial+'</div>', iconSize: [40,40], iconAnchor: [20,20] });
+let marker = L.marker(TALMON, { icon: pinIcon }).addTo(map);
+let accCircle = L.circle(TALMON, { radius: 30, color: "#2563EB", weight: 1, fillOpacity: 0.12 }).addTo(map);
+let routeLine = null;
+
+function setChild(d){
+  document.getElementById("childName").textContent = CHILD.name;
+  document.getElementById("childInitial").textContent = CHILD.initial;
+  const bat = d.battery != null ? d.battery + "%" : "—";
+  document.getElementById("batTxt").textContent = bat;
+  document.getElementById("mBat").textContent = bat;
+  document.getElementById("batDot").style.background = d.battery > 20 ? "var(--good)" : "var(--danger)";
+  document.getElementById("mAct").textContent = d.activity || "—";
+  document.getElementById("mPlace").textContent = d.indoor ? "בתוך מבנה" : "בחוץ";
+  document.getElementById("placeChip").textContent = (d.placeName || "מיקום") + " · " + (d.ago || "עכשיו");
+  document.getElementById("childSub").textContent = (d.placeName ? d.placeName+" · " : "") + "נראה לאחרונה " + (d.ago || "עכשיו");
+  const online = d.online !== false;
+  document.getElementById("onlinePill").style.opacity = online ? "1" : ".5";
+  if (d.lat && d.lng){
+    const ll = [d.lat, d.lng];
+    marker.setLatLng(ll); accCircle.setLatLng(ll).setRadius(d.accuracy || 30);
+    map.panTo(ll, { animate: true });
+  }
+}
+
+/* ---- commands ---- */
+let db = null, live = false;
+let pc = null, callRef = null, unsubAnswer = null, unsubCand = null;
+
+function handleAction(cmd){
+  if (cmd === "listen") return startCall("audio");
+  if (cmd === "video" || cmd === "camera") return startCall("video");
+  const labels = { mirror:"שיקוף מסך", route:"מסלול היום", sos:"חירום" };
+  if (live && db){
+    db.collection("children").doc(CHILD_ID).collection("commands").add({ type: cmd, at: Date.now(), status:"pending" })
+      .then(()=>toast("נשלחה פקודת " + (labels[cmd]||cmd))).catch(()=>toast("שגיאה בשליחה"));
+  } else {
+    toast("דמו · " + (labels[cmd]||cmd));
+  }
+}
+
+async function startCall(mode){
+  if (!live || !db){ toast("יעבוד אחרי חיבור Firebase"); return; }
+  const cfg = { iceServers: [ { urls: "stun:stun.l.google.com:19302" } ] }; // הוסף כאן את ה-TURN של השרת שלך
+  pc = new RTCPeerConnection(cfg);
+  const remote = new MediaStream();
+  document.getElementById("callVideo").srcObject = remote;
+  document.getElementById("callAudio").srcObject = remote;
+  pc.ontrack = e => e.streams[0].getTracks().forEach(t => remote.addTrack(t));
+  pc.addTransceiver("audio", { direction: "recvonly" });
+  if (mode === "video") pc.addTransceiver("video", { direction: "recvonly" });
+  openCall(mode);
+  callRef = db.collection("children").doc(CHILD_ID).collection("call").doc("current");
+  pc.onicecandidate = e => { if (e.candidate) callRef.collection("callerCandidates").add(e.candidate.toJSON()); };
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await callRef.set({ mode, offer: { type: offer.type, sdp: offer.sdp }, answer: null, status: "ringing", at: Date.now() });
+  unsubAnswer = callRef.onSnapshot(s => {
+    const d = s.data();
+    if (d && d.answer && pc && !pc.currentRemoteDescription){
+      pc.setRemoteDescription(new RTCSessionDescription(d.answer));
+      document.getElementById("callStatus").textContent = mode === "video" ? "וידאו חי" : "מאזין לסביבה";
+    }
+  });
+  unsubCand = callRef.collection("calleeCandidates").onSnapshot(s => {
+    s.docChanges().forEach(c => { if (c.type === "added" && pc) pc.addIceCandidate(new RTCIceCandidate(c.doc.data())); });
+  });
+}
+
+function openCall(mode){
+  document.getElementById("callVideo").style.display = mode === "video" ? "block" : "none";
+  document.getElementById("callStatus").textContent = "מתחבר…";
+  document.getElementById("callOverlay").hidden = false;
+}
+function endCall(){
+  try { if (callRef) callRef.update({ status: "ended" }); } catch(e){}
+  if (pc){ pc.close(); pc = null; }
+  if (unsubAnswer){ unsubAnswer(); unsubAnswer = null; }
+  if (unsubCand){ unsubCand(); unsubCand = null; }
+  document.getElementById("callOverlay").hidden = true;
+}
+document.getElementById("callEnd").addEventListener("click", endCall);
+document.querySelectorAll("[data-cmd]").forEach(b => b.addEventListener("click", () => handleAction(b.dataset.cmd)));
+
+let toastT;
+function toast(msg){
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.classList.add("show");
+  clearTimeout(toastT); toastT = setTimeout(()=>el.classList.remove("show"), 2600);
+}
+
+/* ---- data source: Firebase live, or demo ---- */
+function startDemo(){
+  document.getElementById("demoBadge").hidden = false;
+  const places = [
+    { name:"בית הספר", lat:31.9376, lng:35.1203, indoor:true, act:"נייח" },
+    { name:"המגרש", lat:31.9389, lng:35.1221, indoor:false, act:"משחק" },
+    { name:"בדרך הביתה", lat:31.9361, lng:35.1189, indoor:false, act:"הולך" },
+  ];
+  let i = 0, bat = 79;
+  function tick(){
+    const p = places[i % places.length];
+    bat = Math.max(8, bat - 1);
+    setChild({ lat:p.lat+(Math.random()-.5)*2e-4, lng:p.lng+(Math.random()-.5)*2e-4,
+      accuracy: p.indoor?45:18, battery:bat, activity:p.act, indoor:p.indoor,
+      placeName:p.name, ago:"עכשיו", online:true });
+    i++;
+  }
+  tick(); setInterval(tick, 4000);
+}
+
+/* ---- login gate ---- */
+function showLogin(){ document.getElementById("loginOverlay").hidden = false; document.getElementById("logoutBtn").hidden = true; }
+function hideLogin(){ document.getElementById("loginOverlay").hidden = true; }
+
+let dataUnsub = null;
+function startData(){
+  if (dataUnsub) return;
+  dataUnsub = db.collection("children").doc(CHILD_ID).onSnapshot(doc => {
+    const d = doc.data(); if(!d) return;
+    const mins = d.updatedAt ? Math.round((Date.now()-d.updatedAt)/60000) : 0;
+    setChild({ lat:d.lat, lng:d.lng, accuracy:d.accuracy, battery:d.battery,
+      activity:d.activity, indoor:d.indoor, placeName:d.placeName,
+      ago: mins<1?"עכשיו":("לפני "+mins+" דק׳"), online:(mins<5) });
+  }, ()=>toast("אין הרשאה לנתונים — ודא שהתחברת עם חשבון ההורה"));
+}
+function stopData(){ if(dataUnsub){ dataUnsub(); dataUnsub=null; } }
+
+function authError(e){
+  const c = (e && e.code) || "";
+  if (c.includes("invalid-credential") || c.includes("wrong-password") || c.includes("user-not-found")) return "אימייל או סיסמה שגויים";
+  if (c.includes("invalid-email")) return "אימייל לא תקין";
+  if (c.includes("too-many-requests")) return "יותר מדי ניסיונות — נסה שוב בעוד רגע";
+  if (c.includes("network")) return "אין חיבור לרשת";
+  return "ההתחברות נכשלה";
+}
+
+function startFirebase(){
+  // Firebase (compat) נטען סטטית בראש הדף. אם לא נטען — מצב דמו.
+  if (typeof firebase === "undefined" || !firebase.initializeApp){
+    toast("טעינת Firebase נכשלה — מצב דמו"); hideLogin(); startDemo(); return;
+  }
+  try {
+    firebase.initializeApp(FIREBASE_CONFIG);
+    db = firebase.firestore(); live = true;
+    // רק הורה מחובר (לא אנונימי) רואה נתונים. אחרת — מסך כניסה.
+    firebase.auth().onAuthStateChanged(u => {
+      if (u && !u.isAnonymous){
+        hideLogin();
+        document.getElementById("logoutBtn").hidden = false;
+        startData();
+      } else {
+        stopData();
+        document.getElementById("logoutBtn").hidden = true;
+        showLogin();
+      }
+    });
+    document.getElementById("loginForm").addEventListener("submit", ev => {
+      ev.preventDefault();
+      const email = document.getElementById("loginEmail").value.trim();
+      const pass  = document.getElementById("loginPass").value;
+      const btn = document.getElementById("loginBtn"), err = document.getElementById("loginErr");
+      err.textContent = ""; btn.disabled = true; btn.textContent = "מתחבר…";
+      firebase.auth().signInWithEmailAndPassword(email, pass)
+        .catch(e => { err.textContent = authError(e); })
+        .finally(()=>{ btn.disabled = false; btn.textContent = "התחבר"; });
+    });
+    document.getElementById("logoutBtn").addEventListener("click", ()=> firebase.auth().signOut());
+  } catch(e){
+    toast("שגיאת Firebase — מצב דמו"); hideLogin(); startDemo();
+  }
+}
+
+if (FIREBASE_CONFIG) startFirebase(); else { document.getElementById("loginOverlay").hidden = true; startDemo(); }
+</script>
+</body>
+</html>
