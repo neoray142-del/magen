@@ -39,7 +39,7 @@
   *{box-sizing:border-box}
   [hidden]{display:none!important}
   body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);-webkit-font-smoothing:antialiased}
-  .wrap{max-width:520px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 32px}
+  .wrap{max-width:520px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 32px)}
   header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
   .brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:20px;letter-spacing:-.3px}
   .brand svg{color:var(--accent)}
@@ -94,7 +94,7 @@
   <header>
     <div class="brand">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 8.3-8 11-4.6-2.7-8-6-8-11V5l8-3z"/></svg>
-      מגן <span style="font-size:12px;opacity:.55;font-weight:600;margin-inline-start:2px">v3</span>
+      מגן <span style="font-size:11px;opacity:.6;font-weight:700;margin-inline-start:4px;background:var(--accent-soft);color:var(--accent);padding:2px 7px;border-radius:999px">v8 · 27.12</span>
     </div>
     <div style="display:flex;align-items:center;gap:8px">
       <span class="demo" id="demoBadge" hidden>מצב דמו</span>
