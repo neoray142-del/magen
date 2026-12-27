@@ -178,7 +178,11 @@
   <video id="callVideo" autoplay playsinline style="max-width:100%;max-height:60vh;border-radius:16px;background:#111"></video>
   <audio id="callAudio" autoplay></audio>
   <div id="callStatus" style="margin-top:18px;font-size:16px;font-weight:600">מתחבר…</div>
-  <button id="callEnd" style="margin-top:24px;background:#DC2626;color:#fff;border:none;border-radius:999px;padding:14px 28px;font-size:15px;font-weight:800;cursor:pointer">סיום שיחה</button>
+  <div id="callControls" style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+    <button id="callSwitchCam" style="background:rgba(255,255,255,.14);color:#fff;border:none;border-radius:999px;padding:11px 18px;font-size:14px;font-weight:700;cursor:pointer">🔄 החלף מצלמה</button>
+    <button id="callSpeaker" style="background:rgba(255,255,255,.14);color:#fff;border:none;border-radius:999px;padding:11px 18px;font-size:14px;font-weight:700;cursor:pointer">🔊 רמקול</button>
+  </div>
+  <button id="callEnd" style="margin-top:20px;background:#DC2626;color:#fff;border:none;border-radius:999px;padding:14px 28px;font-size:15px;font-weight:800;cursor:pointer">סיום שיחה</button>
 </div>
 
 <!-- מסך כניסת הורה — חוסם את כל הנתונים עד התחברות -->
@@ -476,12 +480,14 @@ async function startCall(mode, twoWay){
       }
     } catch(_){}
   }
-  openCall(mode);
+  openCall(mode, twoWay);
   callRef = db.collection("children").doc(CHILD_ID).collection("call").doc("current");
   pc.onicecandidate = e => { if (e.candidate) callRef.collection("callerCandidates").add(e.candidate.toJSON()); };
   const offer = await pc.createOffer();
   await pc.setLocalDescription(offer);
-  await callRef.set({ mode, offer: { type: offer.type, sdp: offer.sdp }, answer: null, status: "ringing", at: Date.now() });
+  const callData = { mode, offer: { type: offer.type, sdp: offer.sdp }, answer: null, status: "ringing", at: Date.now() };
+  if (twoWay) callData.audioOut = "speaker";   // ברירת מחדל: הילד שומע ברמקול
+  await callRef.set(callData);
   unsubAnswer = callRef.onSnapshot(s => {
     const d = s.data();
     if (d && d.answer && pc && !pc.currentRemoteDescription){
@@ -494,9 +500,14 @@ async function startCall(mode, twoWay){
   });
 }
 
-function openCall(mode){
+let speakerOn = true;
+function openCall(mode, twoWay){
   document.getElementById("callVideo").style.display = mode === "video" ? "block" : "none";
   document.getElementById("callStatus").textContent = "מתחבר…";
+  // כפתור החלפת מצלמה — רק בוידאו; כפתור רמקול — רק בשיחה דו-כיוונית
+  document.getElementById("callSwitchCam").style.display = (mode === "video") ? "inline-block" : "none";
+  document.getElementById("callSpeaker").style.display = twoWay ? "inline-block" : "none";
+  speakerOn = true; document.getElementById("callSpeaker").textContent = "🔊 רמקול";
   document.getElementById("callOverlay").hidden = false;
 }
 function endCall(){
@@ -508,6 +519,14 @@ function endCall(){
   document.getElementById("callOverlay").hidden = true;
 }
 document.getElementById("callEnd").addEventListener("click", endCall);
+document.getElementById("callSwitchCam").addEventListener("click", () => {
+  if (callRef){ callRef.update({ switchCamera: Date.now() }); toast("מחליף מצלמה…"); }
+});
+document.getElementById("callSpeaker").addEventListener("click", () => {
+  speakerOn = !speakerOn;
+  document.getElementById("callSpeaker").textContent = speakerOn ? "🔊 רמקול" : "🎧 אוזנייה";
+  if (callRef) callRef.update({ audioOut: speakerOn ? "speaker" : "earpiece" });
+});
 document.querySelectorAll("[data-cmd]").forEach(b => b.addEventListener("click", () => handleAction(b.dataset.cmd)));
 
 let toastT;
