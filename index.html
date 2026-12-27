@@ -71,6 +71,14 @@
   .act.primary svg{color:#fff}
   .act.full{width:100%;flex-direction:row;align-items:center;justify-content:center;gap:9px}
   .sos{width:100%;margin-top:11px;background:var(--danger);color:#fff;border:none;border-radius:14px;padding:15px;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:9px;cursor:pointer;font-family:inherit}
+  .sosbanner{background:var(--danger);color:#fff;border-radius:16px;padding:16px;margin:14px 0;display:flex;flex-direction:column;gap:3px;box-shadow:0 4px 18px rgba(220,38,38,.35);animation:sospulse 1.3s infinite}
+  @keyframes sospulse{0%,100%{box-shadow:0 4px 18px rgba(220,38,38,.35)}50%{box-shadow:0 4px 26px rgba(220,38,38,.65)}}
+  .alrow{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-bottom:1px solid var(--line)}
+  .alrow:last-child{border-bottom:none}
+  .ali{font-size:18px;line-height:1.3}
+  .alc{flex:1;min-width:0}
+  .alm{font-size:13.5px;font-weight:600;line-height:1.35}
+  .alt{font-size:11px;color:var(--muted);margin-top:2px}
   .toast{position:fixed;inset-inline:0;bottom:calc(20px + env(safe-area-inset-bottom,0px));margin-inline:auto;width:max-content;max-width:88%;background:var(--fg);color:var(--bg);padding:11px 18px;border-radius:999px;font-size:13.5px;font-weight:600;box-shadow:var(--shadow);opacity:0;transform:translateY(10px);transition:opacity .2s,transform .2s;z-index:1000;pointer-events:none}
   .toast.show{opacity:1;transform:translateY(0)}
   .leaflet-control-attribution{font-size:9px}
@@ -104,7 +112,7 @@
   <header>
     <div class="brand">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 8.3-8 11-4.6-2.7-8-6-8-11V5l8-3z"/></svg>
-      מגן <span style="font-size:11px;opacity:.6;font-weight:700;margin-inline-start:4px;background:var(--accent-soft);color:var(--accent);padding:2px 7px;border-radius:999px">v10 · 27.12</span>
+      מגן <span style="font-size:11px;opacity:.6;font-weight:700;margin-inline-start:4px;background:var(--accent-soft);color:var(--accent);padding:2px 7px;border-radius:999px">v12 · 27.12</span>
     </div>
     <div style="display:flex;align-items:center;gap:8px">
       <span class="demo" id="demoBadge" hidden>מצב דמו</span>
@@ -183,6 +191,15 @@
   </div>
   <p style="font-size:11.5px;color:var(--muted);margin:10px 2px 0">שליטה בנתונים ומניעת כיבוי דורשות שמגן יוגדר כ-device owner (ראה מדריך ADB).</p>
 
+  <div id="sosBanner" hidden class="sosbanner">
+    <div style="font-weight:800;font-size:16px">🆘 משה לחץ על מצוקה!</div>
+    <div style="font-size:12.5px;opacity:.95">התקבל ב־<span class="sb-time"></span></div>
+    <button onclick="(function(b){if(b.dataset.lat)focusMap(parseFloat(b.dataset.lat),parseFloat(b.dataset.lng));})(this.parentNode)" style="margin-top:6px;background:#fff;color:var(--danger);border:none;border-radius:10px;padding:8px 12px;font-weight:800;cursor:pointer;font-family:inherit">הצג מיקום</button>
+  </div>
+
+  <h2 class="sec">התראות <button onclick="clearAlerts()" style="float:inline-end;font-size:12px;background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:3px 9px;cursor:pointer;font-family:inherit">נקה</button></h2>
+  <div class="card" style="padding:6px"><div id="alertsFeed"></div></div>
+
   <h2 class="sec">זמן מסך ובקרת אפליקציות</h2>
   <div class="card" style="padding:14px;display:flex;flex-direction:column;gap:12px">
     <label class="ctlrow"><span>אכיפה פעילה</span><input type="checkbox" id="setEnforce"></label>
@@ -190,6 +207,10 @@
     <div style="font-size:12.5px;color:var(--muted)">זמן מסך היום: <b id="screenToday">—</b></div>
     <label class="ctlrow"><span>שעות שינה — חסימה מלאה</span><input type="checkbox" id="setBedtime"></label>
     <div class="ctlrow" id="bedRow"><span>מ־ <input type="time" id="setBedStart" value="21:00" class="timein"></span><span>עד <input type="time" id="setBedEnd" value="07:00" class="timein"></span></div>
+    <label class="ctlrow"><span>הגנה מפני הסרת מגן <span style="font-size:11px;color:var(--muted)">(חוסם מסך הסרה/ביטול)</span></span><input type="checkbox" id="setProtectUninstall"></label>
+    <label class="ctlrow"><span>סינון אתרים למבוגרים/מסוכנים</span><input type="checkbox" id="setWebFilter"></label>
+    <label class="ctlrow"><span>חסום התקנת אפליקציות חדשות <span style="font-size:11px;color:var(--muted)">(דורש בעל-מכשיר)</span></span><input type="checkbox" id="setBlockInstalls"></label>
+    <div id="ownerStatus" style="font-size:12px;font-weight:600"></div>
     <button id="saveSettings" style="background:var(--accent);color:#fff;border:none;border-radius:12px;padding:12px;font-size:14.5px;font-weight:700;cursor:pointer">שמור הגדרות</button>
     <p id="ctlNote" style="font-size:11.5px;color:var(--muted);margin:0">כדי שהחסימה תעבוד במכשיר הילד צריך לאשר במגן גישת "שימוש" ושירות "נגישות" (פעם אחת).</p>
   </div>
@@ -400,6 +421,7 @@ function setChild(d){
     marker.setLatLng([d.lat, d.lng]); accCircle.setLatLng([d.lat, d.lng]).setRadius(d.accuracy || 30);
   }
 }
+function focusMap(lat,lng){ try{ map.setView([lat,lng], 16, {animate:true}); window.scrollTo({top:0,behavior:"smooth"}); }catch(e){} }
 
 /* ---- commands ---- */
 let db = null, live = false;
@@ -611,12 +633,44 @@ function startData(){
       activity:d.activity, indoor:d.indoor, placeName:d.placeName,
       ago: mins<1?"עכשיו":("לפני "+mins+" דק׳"), online:(mins<5) });
     try { renderControl(d); } catch(e){}
+    try { renderAlerts(d); } catch(e){}
   }, ()=>toast("אין הרשאה לנתונים — ודא שהתחברת עם חשבון ההורה"));
+}
+
+/* ---- פיד התראות + חירום ---- */
+function renderAlerts(d){
+  // באנר חירום
+  const sosB=document.getElementById("sosBanner");
+  if(d.sos && d.sos.active){
+    sosB.hidden=false;
+    const t=d.sos.at?new Date(d.sos.at).toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"}):"";
+    sosB.querySelector(".sb-time").textContent=t;
+    sosB.dataset.lat=d.sos.lat||""; sosB.dataset.lng=d.sos.lng||"";
+  } else sosB.hidden=true;
+  // פיד התראות (אחרונות ראשונות)
+  const feed=document.getElementById("alertsFeed");
+  const arr=Array.isArray(d.alerts)?d.alerts.slice(-40).reverse():[];
+  if(!arr.length){ feed.innerHTML='<div style="padding:14px;text-align:center;color:var(--muted);font-size:13px">אין התראות</div>'; return; }
+  const icon={geofence:"📍",battery:"🔋",blocked:"🚫",sos:"🆘",shutdown:"⚠️",info:"ℹ️"};
+  feed.innerHTML="";
+  arr.forEach(a=>{
+    const row=document.createElement("div"); row.className="alrow";
+    const when=a.at?new Date(a.at).toLocaleString("he-IL",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
+    row.innerHTML='<span class="ali">'+(icon[a.type]||"•")+'</span><div class="alc"><div class="alm"></div><div class="alt">'+when+'</div></div>';
+    row.querySelector(".alm").textContent=a.msg||"";
+    if(a.lat&&a.lng){ row.style.cursor="pointer"; row.title="הצג על המפה"; row.addEventListener("click",()=>{ try{ focusMap(a.lat,a.lng); }catch(e){} }); }
+    feed.appendChild(row);
+  });
+}
+function clearAlerts(){
+  if(!live||!db){toast("יעבוד אחרי התחברות");return;}
+  db.collection("children").doc(CHILD_ID).set({alerts:[],sos:{active:false}},{merge:true})
+    .then(()=>toast("ההתראות נוקו ✓")).catch(()=>toast("נכשל"));
 }
 
 /* ---- זמן מסך ובקרת אפליקציות ---- */
 let ctlLoaded=false, ctlApps=[];
-let work={enforce:false,dailyLimitMin:0,blocked:new Set(),appLimits:{},bedtime:{enabled:false,startMin:1260,endMin:420}};
+let work={enforce:false,dailyLimitMin:0,blockInstalls:false,protectUninstall:false,webFilter:false,blocked:new Set(),appLimits:{},bedtime:{enabled:false,startMin:1260,endMin:420}};
 function minToTime(m){const h=Math.floor((m||0)/60),mm=(m||0)%60;return String(h).padStart(2,'0')+":"+String(mm).padStart(2,'0');}
 function timeToMin(t){const p=(t||"0:0").split(":");return (parseInt(p[0],10)||0)*60+(parseInt(p[1],10)||0);}
 function renderControl(d){
@@ -624,6 +678,9 @@ function renderControl(d){
     const s=d.settings||{};
     work.enforce=!!s.enforce;
     work.dailyLimitMin=s.dailyLimitMin||0;
+    work.blockInstalls=!!s.blockInstalls;
+    work.protectUninstall=!!s.protectUninstall;
+    work.webFilter=!!s.webFilter;
     work.blocked=new Set(Array.isArray(s.blocked)?s.blocked:[]);
     work.appLimits=Object.assign({},s.appLimits||{});
     const bt=s.bedtime||{};
@@ -633,10 +690,16 @@ function renderControl(d){
     document.getElementById("setBedtime").checked=work.bedtime.enabled;
     document.getElementById("setBedStart").value=minToTime(work.bedtime.startMin);
     document.getElementById("setBedEnd").value=minToTime(work.bedtime.endMin);
+    document.getElementById("setBlockInstalls").checked=work.blockInstalls;
+    document.getElementById("setProtectUninstall").checked=work.protectUninstall;
+    document.getElementById("setWebFilter").checked=work.webFilter;
     ctlLoaded=true;
   }
   const st=d.screenTimeTodayMin;
   document.getElementById("screenToday").textContent=(st!=null)?(Math.floor(st/60)+"ש׳ "+(st%60)+"דק׳"):"—";
+  const os=document.getElementById("ownerStatus");
+  if(d.deviceOwner===true){ os.textContent="🔓 בעל-מכשיר פעיל — חסימה בלתי-עקיפה + שליטה בהתקנות"; os.style.color="var(--good)"; }
+  else { os.textContent="🔒 מצב רגיל (חסימה דרך נגישות). להסרת אפליקציות ושליטה ב-Play צריך בעל-מכשיר."; os.style.color="var(--muted)"; }
   if(Array.isArray(d.apps)) ctlApps=d.apps;
   renderAppList();
   const note=document.getElementById("ctlNote");
@@ -664,10 +727,13 @@ function saveControl(){
   if(!live||!db){toast("יעבוד אחרי התחברות");return;}
   work.enforce=document.getElementById("setEnforce").checked;
   work.dailyLimitMin=parseInt(document.getElementById("setDaily").value,10)||0;
+  work.blockInstalls=document.getElementById("setBlockInstalls").checked;
+  work.protectUninstall=document.getElementById("setProtectUninstall").checked;
+  work.webFilter=document.getElementById("setWebFilter").checked;
   work.bedtime.enabled=document.getElementById("setBedtime").checked;
   work.bedtime.startMin=timeToMin(document.getElementById("setBedStart").value);
   work.bedtime.endMin=timeToMin(document.getElementById("setBedEnd").value);
-  const settings={enforce:work.enforce,dailyLimitMin:work.dailyLimitMin,blocked:Array.from(work.blocked),appLimits:work.appLimits,bedtime:work.bedtime};
+  const settings={enforce:work.enforce,dailyLimitMin:work.dailyLimitMin,blockInstalls:work.blockInstalls,protectUninstall:work.protectUninstall,webFilter:work.webFilter,blocked:Array.from(work.blocked),appLimits:work.appLimits,bedtime:work.bedtime};
   db.collection("children").doc(CHILD_ID).set({settings:settings},{merge:true})
     .then(()=>toast("ההגדרות נשמרו ✓")).catch(()=>toast("שמירה נכשלה"));
 }
