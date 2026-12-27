@@ -160,6 +160,7 @@
     <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.3 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.3a2 2 0 0 0-3.4 0z"/></svg>
     חירום — התקשרות והתראה
   </button>
+  <button data-cmd="stop_alarm" style="width:100%;margin-top:10px;background:#111827;color:#fff;border:none;border-radius:14px;padding:14px;font-size:15px;font-weight:800;cursor:pointer">🛑 עצור אזעקה</button>
 
   <h2 class="sec">שליטה במכשיר</h2>
   <div class="grid">
@@ -378,11 +379,22 @@ function setChild(d){
 let db = null, live = false;
 let pc = null, callRef = null, unsubAnswer = null, unsubCand = null, localStream = null;
 
+function setAlarmState(active, mode){
+  if (!live || !db){ toast("יעבוד אחרי התחברות"); return; }
+  db.collection("children").doc(CHILD_ID).set({ alarm: { active: active, mode: mode || "find", at: Date.now() } }, { merge: true })
+    .then(()=>toast(active ? (mode === "sos" ? "🚨 אזעקת חירום הופעלה" : "🔊 איתור — אזעקה הופעלה") : "🛑 האזעקה הופסקה"))
+    .catch(()=>toast("שגיאה"));
+}
+
 function handleAction(cmd){
   if (cmd === "listen") return startCall("audio", false);   // האזנה חד-כיוונית (ההורה שומע)
   if (cmd === "camera") return startCall("video", false);   // מצלמה מרחוק — חד-כיוונית (ההורה רואה)
   if (cmd === "video")  return startCall("video", true);    // שיחת וידאו — דו-כיוונית (הילד שומע את ההורה)
   if (cmd === "route")  return drawTodayRoute();            // מסלול היום — מצייר מהיסטוריה
+  if (cmd === "find")   return setAlarmState(true, "find");  // איתור — מצב אזעקה (לא תור)
+  if (cmd === "sos")    return setAlarmState(true, "sos");   // חירום — מצב אזעקה
+  if (cmd === "stop_alarm") return setAlarmState(false);     // עצירת אזעקה — תמיד עובד
+  if (cmd === "silent" || cmd === "ring") setAlarmState(false); // גם השתקה/צלצול עוצרים אזעקה
   const labels = { silent:"השתקה", vibrate:"רטט", ring:"החזרת צלצול", find:"צלצול חזק",
     lock:"נעילת מסך", data_off:"כיבוי נתונים", data_on:"הדלקת נתונים",
     block_uninstall:"מניעת הסרה", lock_data:"מניעת כיבוי נתונים", mirror:"שיקוף מסך", route:"מסלול היום", sos:"חירום" };
