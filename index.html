@@ -122,7 +122,7 @@
   <header>
     <div class="brand">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 8.3-8 11-4.6-2.7-8-6-8-11V5l8-3z"/></svg>
-      מגן <span style="font-size:11px;opacity:.6;font-weight:700;margin-inline-start:4px;background:var(--accent-soft);color:var(--accent);padding:2px 7px;border-radius:999px">v13 · 27.12</span>
+      מגן <span style="font-size:11px;opacity:.6;font-weight:700;margin-inline-start:4px;background:var(--accent-soft);color:var(--accent);padding:2px 7px;border-radius:999px">v15 · 27.12</span>
     </div>
     <div style="display:flex;align-items:center;gap:8px">
       <span class="demo" id="demoBadge" hidden>מצב דמו</span>
@@ -246,6 +246,7 @@
 <!-- שכבת שיחה פעילה -->
 <div id="callOverlay" hidden style="position:fixed;inset:0;z-index:2000;background:#0B1220;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff">
   <video id="callVideo" autoplay playsinline style="max-width:100%;max-height:60vh;border-radius:16px;background:#111"></video>
+  <video id="callLocal" autoplay playsinline muted style="display:none;position:fixed;top:calc(18px + env(safe-area-inset-top,0px));inset-inline-end:18px;width:96px;height:132px;object-fit:cover;border-radius:12px;background:#111;border:2px solid rgba(255,255,255,.5);transform:scaleX(-1)"></video>
   <audio id="callAudio" autoplay></audio>
   <div id="callStatus" style="margin-top:18px;font-size:16px;font-weight:600">מתחבר…</div>
   <div id="callControls" style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
@@ -355,8 +356,8 @@ function renderPlaces(){
     const t = PLACE_TYPES[p.type] || PLACE_TYPES.other;
     const icon = L.divIcon({ className:"", html:'<div style="background:'+t.color+';color:#fff;border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:17px;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">'+t.emoji+'</div>', iconSize:[34,34], iconAnchor:[17,17] });
     const m = L.marker([p.lat,p.lng], {icon}).addTo(map).bindTooltip(p.name, {permanent:false});
-    L.circle([p.lat,p.lng], {radius:120, color:t.color, weight:1, fillOpacity:0.08}).addTo(map);
-    placeMarkers.push(m);
+    const c = L.circle([p.lat,p.lng], {radius:120, color:t.color, weight:1, fillOpacity:0.08}).addTo(map);
+    placeMarkers.push(m, c);   // שומרים גם את העיגול כדי להסירו ברענון (אחרת נערמים עיגולים)
   });
 }
 function placeOfChild(lat,lng){
@@ -632,26 +633,39 @@ async function startCall(mode, twoWay){
     try { vEl.play && vEl.play().catch(()=>{}); } catch(_){}
     try { aEl.play && aEl.play().catch(()=>{}); } catch(_){}
   };
-  // שמע: בשיחה דו-כיוונית ההורה שולח את המיקרופון שלו (הילד ישמע אותו); אחרת קבלה בלבד (חשאי)
+  // בשיחת וידאו דו-כיוונית ההורה שולח גם מצלמה (כדי שהילד יראה אותו); בהאזנה — רק קבלה (חשאי)
+  const wantParentVideo = (mode === "video" && twoWay);
+  let vTrans = null;
   if (twoWay) {
     try {
-      localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-      localStream.getTracks().forEach(t => pc.addTrack(t, localStream));   // שמע sendrecv
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: wantParentVideo });
+      localStream.getTracks().forEach(t => {
+        const sender = pc.addTrack(t, localStream);   // שמע (+וידאו) sendrecv
+        if (t.kind === "video") vTrans = pc.getTransceivers().find(tr => tr.sender === sender) || vTrans;
+      });
+      if (wantParentVideo) {
+        const lv = document.getElementById("callLocal");
+        if (lv){ lv.srcObject = localStream; lv.muted = true; lv.setAttribute("playsinline",""); try{ lv.play && lv.play().catch(()=>{}); }catch(_){} lv.style.display = "block"; }
+      }
     } catch(e) {
-      toast("צריך לאשר גישה למיקרופון בדפדפן");
+      toast("צריך לאשר גישה למצלמה/מיקרופון בדפדפן");
       pc.addTransceiver("audio", { direction: "recvonly" });
     }
   } else {
     pc.addTransceiver("audio", { direction: "recvonly" });
   }
-  if (mode === "video" || mode === "screen") {
-    const vt = pc.addTransceiver("video", { direction: "recvonly" });  // ההורה רואה וידאו/מסך
+  // transceiver לקבלת וידאו — רק אם ההורה לא כבר שולח וידאו (כלומר לא שיחה דו-כיוונית)
+  if ((mode === "video" || mode === "screen") && !vTrans) {
+    vTrans = pc.addTransceiver("video", { direction: "recvonly" });
+  }
+  // העדפת קודק H264 (תאימות עם אנדרואיד)
+  if (vTrans) {
     try {
       const caps = (window.RTCRtpReceiver && RTCRtpReceiver.getCapabilities) ? RTCRtpReceiver.getCapabilities("video") : null;
-      if (caps && caps.codecs && vt.setCodecPreferences) {
+      if (caps && caps.codecs && vTrans.setCodecPreferences) {
         const h264 = caps.codecs.filter(c => /H264/i.test(c.mimeType));
         const other = caps.codecs.filter(c => !/H264/i.test(c.mimeType));
-        if (h264.length) vt.setCodecPreferences(h264.concat(other));
+        if (h264.length) vTrans.setCodecPreferences(h264.concat(other));
       }
     } catch(_){}
   }
@@ -689,6 +703,7 @@ function endCall(){
   try { if (callRef) callRef.update({ status: "ended" }); } catch(e){}
   if (pc){ pc.close(); pc = null; }
   if (localStream){ try { localStream.getTracks().forEach(t => t.stop()); } catch(e){} localStream = null; }
+  try { const lv=document.getElementById("callLocal"); if(lv){ lv.srcObject=null; lv.style.display="none"; } } catch(e){}
   if (unsubAnswer){ unsubAnswer(); unsubAnswer = null; }
   if (unsubCand){ unsubCand(); unsubCand = null; }
   document.getElementById("callOverlay").hidden = true;
